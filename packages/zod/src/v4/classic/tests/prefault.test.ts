@@ -72,3 +72,21 @@ test("direction-aware prefault", () => {
   // But valid values should still work in reverse
   expect(z.encode(schema, "world")).toBe("world");
 });
+
+test("prefault factory inside an object is not invoked by cycle detection", () => {
+  let calls = 0;
+  const schema = z.object({
+    TEST: z.string().prefault(() => {
+      calls++;
+      return "default";
+    }),
+  });
+
+  schema.parse({});
+  expect(calls).toBe(1);
+  // Supplying a value must not invoke the factory at all
+  schema.parse({ TEST: "provided" });
+  expect(calls).toBe(1);
+  schema.parse({});
+  expect(calls).toBe(2);
+});

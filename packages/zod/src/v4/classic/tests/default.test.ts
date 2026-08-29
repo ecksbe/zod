@@ -407,3 +407,34 @@ test("direction-aware defaults", () => {
     }
   `);
 });
+
+test("default factory inside an object is not invoked by cycle detection", () => {
+  // Regression for https://github.com/colinhacks/zod/issues/6495 - a container schema walks its subtree before the first parse to decide whether it can be re-entered; that walk must not read the `defaultValue` getter, which runs the user's factory on every access.
+  let calls = 0;
+  const schema = z.object({
+    TEST: z.string().default(() => {
+      calls++;
+      return "default";
+    }),
+  });
+
+  schema.parse({});
+  expect(calls).toBe(1);
+  // Supplying a value must not invoke the factory at all
+  schema.parse({ TEST: "provided" });
+  expect(calls).toBe(1);
+  schema.parse({});
+  expect(calls).toBe(2);
+});
+
+test("default factory inside an array is not invoked by cycle detection", () => {
+  let calls = 0;
+  const schema = z.array(
+    z.string().default(() => {
+      calls++;
+      return "d";
+    })
+  );
+  schema.parse([undefined]);
+  expect(calls).toBe(1);
+});

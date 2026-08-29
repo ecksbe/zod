@@ -56,6 +56,9 @@ function isRecursive(inst: $ZodType, stack: Set<object>): boolean {
     // `for...in` skips symbols, so a cycle through a declared symbol key would read as non-recursive
     if (shape) for (const key of Reflect.ownKeys(shape)) check(shape[key]);
     for (const key in def) {
+      // Reading an accessor runs its getter; `defaultValue`/`prefaultValue` fire the user's factory on every read while holding plain values, not child schemas, so only the schema-holding accessors (`shape`, `catchall`) may be traversed.
+      const descriptor = Object.getOwnPropertyDescriptor(def, key);
+      if (descriptor?.get && key !== "shape" && key !== "catchall") continue;
       const value = def[key];
       if (!value || typeof value !== "object") continue;
       if (value._zod) check(value);
